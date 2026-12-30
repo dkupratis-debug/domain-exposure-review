@@ -1,0 +1,2 @@
+# Keep source files on LF so gofmt sees the same bytes on Linux and Windows.
+* text=auto eol=lf
