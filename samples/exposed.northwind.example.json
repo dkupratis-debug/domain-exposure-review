@@ -1,0 +1,114 @@
+{
+  "snapshot_at": "2026-06-15T12:00:00Z",
+  "organization": {
+    "name": "Northwind Traders",
+    "primary_domain": "northwind.example"
+  },
+  "owned_domains": [
+    "northwind.example",
+    "northwind.test"
+  ],
+  "dns": {
+    "northwind.example": {
+      "a": ["192.0.2.10"],
+      "mx": [{"priority": 10, "host": "mail.northwind.example"}],
+      "txt": ["v=spf1 mx ~all"],
+      "ns": ["ns1.northwind.example"]
+    },
+    "www.northwind.example": {
+      "a": ["192.0.2.10"]
+    },
+    "mail.northwind.example": {
+      "a": ["192.0.2.25"]
+    },
+    "ns1.northwind.example": {
+      "a": ["192.0.2.53"]
+    },
+    "old-vpn.northwind.example": {
+      "a": ["192.0.2.80"]
+    },
+    "assets.northwind.example": {
+      "cname": ["assets.legacy-cdn.test"]
+    },
+    "_dmarc.northwind.example": {
+      "txt": ["v=DMARC1; p=none; rua=mailto:dmarc@northwind.example"]
+    },
+    "northwind.test": {
+      "a": ["192.0.2.11"],
+      "mx": [{"priority": 10, "host": "mail.northwind.example"}],
+      "txt": ["v=spf1 mx -all"],
+      "caa": [{"flags": 0, "tag": "issue", "value": "ca.example"}]
+    },
+    "_dmarc.northwind.test": {
+      "txt": ["v=DMARC1; p=reject; rua=mailto:dmarc@northwind.example"]
+    }
+  },
+  "registration": {
+    "northwind.example": {
+      "created_at": "2014-03-01T00:00:00Z",
+      "expires_at": "2027-03-01T00:00:00Z",
+      "registrar": "Example Registrar"
+    },
+    "northwind.test": {
+      "created_at": "2018-07-12T00:00:00Z",
+      "registrar": "Example Registrar"
+    }
+  },
+  "certificate_transparency": [
+    {
+      "logged_at": "2026-05-01T08:00:00Z",
+      "issuer": "Example CA",
+      "names": ["northwind.example", "www.northwind.example", "old-vpn.northwind.example"]
+    },
+    {
+      "logged_at": "2025-11-02T16:45:00Z",
+      "issuer": "Example CA",
+      "names": ["staging.northwind.example"]
+    },
+    {
+      "logged_at": "2026-04-12T09:30:00Z",
+      "issuer": "Example CA",
+      "names": ["northwind.test"]
+    }
+  ],
+  "inventory": {
+    "hosts": [
+      {"name": "northwind.example", "role": "apex"},
+      {"name": "www.northwind.example", "role": "web"},
+      {"name": "mail.northwind.example", "role": "mail"},
+      {"name": "ns1.northwind.example", "role": "dns"},
+      {"name": "assets.northwind.example", "role": "static"},
+      {"name": "northwind.test", "role": "alias-apex"}
+    ]
+  },
+  "lookalike_candidates": [
+    {
+      "domain": "northwind.test",
+      "registered_at": "2018-07-12T00:00:00Z",
+      "mx": ["mail.northwind.example"],
+      "a": ["192.0.2.11"]
+    },
+    {
+      "domain": "northw1nd.example",
+      "registered_at": "2026-06-01T00:00:00Z",
+      "mx": ["mail.northw1nd.example"],
+      "a": ["198.51.100.20"]
+    },
+    {
+      "domain": "northwnid.example",
+      "registered_at": "2020-02-14T00:00:00Z",
+      "a": ["198.51.100.21"]
+    },
+    {
+      "domain": "northwind-login.test",
+      "registered_at": "2026-05-20T00:00:00Z",
+      "mx": ["inbox.northwind-login.test"],
+      "a": ["203.0.113.15"]
+    },
+    {
+      "domain": "unrelated-vendor.example",
+      "registered_at": "2019-01-20T00:00:00Z",
+      "a": ["198.51.100.40"]
+    }
+  ]
+}
