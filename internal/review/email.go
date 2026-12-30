@@ -26,7 +26,7 @@ func spfFinding(model *Model, domain string) []Finding {
 			domain,
 			SeverityHigh,
 			ConfidenceHigh,
-			[]Evidence{{Source: "dns", Detail: domain + " has no TXT record starting with v=spf1"}},
+			[]Evidence{{Source: "dns", Detail: domain + " has no TXT record whose version token is v=spf1"}},
 			"A missing SPF record in this snapshot does not prove mail from the domain is currently accepted or forged.",
 		)}
 	case len(records) > 1:
@@ -37,7 +37,7 @@ func spfFinding(model *Model, domain string) []Finding {
 			domain,
 			SeverityHigh,
 			ConfidenceHigh,
-			[]Evidence{{Source: "dns", Detail: fmt.Sprintf("%s has %d TXT records starting with v=spf1", domain, len(records))}},
+			[]Evidence{{Source: "dns", Detail: fmt.Sprintf("%s has %d TXT records whose version token is v=spf1", domain, len(records))}},
 			"Multiple SPF records are invalid, but this snapshot does not show how receiving servers treat the domain's mail.",
 		)}
 	}
@@ -104,7 +104,7 @@ func dmarcFinding(model *Model, domain string) []Finding {
 			domain,
 			SeverityHigh,
 			ConfidenceHigh,
-			[]Evidence{{Source: "dns", Detail: name + " has no TXT record starting with v=DMARC1"}},
+			[]Evidence{{Source: "dns", Detail: name + " has no TXT record whose version token is v=DMARC1"}},
 			"A missing DMARC record does not prove that spoofed mail is being delivered.",
 		)}
 	}
@@ -116,7 +116,7 @@ func dmarcFinding(model *Model, domain string) []Finding {
 			domain,
 			SeverityHigh,
 			ConfidenceHigh,
-			[]Evidence{{Source: "dns", Detail: fmt.Sprintf("%s has %d TXT records starting with v=DMARC1", name, len(records))}},
+			[]Evidence{{Source: "dns", Detail: fmt.Sprintf("%s has %d TXT records whose version token is v=DMARC1", name, len(records))}},
 			"Multiple DMARC records are invalid, but this snapshot does not show receiver behavior.",
 		)}
 	}
@@ -193,7 +193,7 @@ func emailResult(id, kind, title, subject string, severity Severity, confidence 
 func spfRecords(txt []string) []string {
 	var out []string
 	for _, rec := range txt {
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(rec)), "v=spf1") {
+		if hasVersionToken(rec, "v=spf1") {
 			out = append(out, rec)
 		}
 	}
@@ -203,11 +203,30 @@ func spfRecords(txt []string) []string {
 func dmarcRecords(txt []string) []string {
 	var out []string
 	for _, rec := range txt {
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(rec)), "v=dmarc1") {
+		if hasVersionToken(rec, "v=dmarc1") {
 			out = append(out, rec)
 		}
 	}
 	return out
+}
+
+// hasVersionToken reports whether record begins with an exact version token.
+// A prefix such as v=spf10 or v=DMARC10 is not a match.
+func hasVersionToken(record, version string) bool {
+	rec := strings.ToLower(strings.TrimSpace(record))
+	version = strings.ToLower(version)
+	if rec == version {
+		return true
+	}
+	if !strings.HasPrefix(rec, version) {
+		return false
+	}
+	switch rec[len(version)] {
+	case ' ', '\t', ';':
+		return true
+	default:
+		return false
+	}
 }
 
 func spfAllPolicy(record string) (policy, qualifier string) {

@@ -223,7 +223,7 @@ A certificate transparency name is reported when it is a subdomain of an owned d
 
 ### Dangling CNAME candidates
 
-A DNS name with a CNAME is reported when the target, after following CNAME records inside the snapshot, has no A or AAAA records. Severity is high. Confidence is medium.
+A DNS name with a CNAME is reported when following CNAME records inside the snapshot never reaches an A or AAAA record. The walk stops at a missing target or a cycle. Severity is high. Confidence is medium.
 
 ### SPF, DMARC, and CAA
 

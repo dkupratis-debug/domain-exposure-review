@@ -160,6 +160,8 @@ func TestSPFAndDMARCPolicies(t *testing.T) {
 		{name: "plus all", spf: "v=spf1 +all", dmarc: "v=DMARC1; p=quarantine", wantSPF: SeverityHigh, spfTitle: "Permissive SPF policy"},
 		{name: "bare all", spf: "v=spf1 all", dmarc: "v=DMARC1; p=quarantine", wantSPF: SeverityHigh, spfTitle: "Permissive SPF policy"},
 		{name: "missing all", spf: "v=spf1 mx", dmarc: "v=DMARC1; p=quarantine", wantSPF: SeverityMedium, spfTitle: "SPF record has no all mechanism"},
+		{name: "spf10 is not spf1", spf: "v=spf10 -all", dmarc: "v=DMARC1; p=reject", wantSPF: SeverityHigh, spfTitle: "Missing SPF record"},
+		{name: "dmarc10 is not dmarc1", spf: "v=spf1 -all", dmarc: "v=DMARC10; p=reject", wantDMARC: SeverityHigh},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -198,10 +200,120 @@ func TestSPFAndDMARCPolicies(t *testing.T) {
 				if _, ok := got["email-dmarc/northwind.example"]; ok {
 					t.Fatal("did not expect DMARC finding")
 				}
-			} else if got["email-dmarc/northwind.example"].Severity != tt.wantDMARC {
-				t.Fatalf("DMARC severity = %s", got["email-dmarc/northwind.example"].Severity)
+			} else {
+				f, ok := got["email-dmarc/northwind.example"]
+				if !ok {
+					t.Fatal("missing DMARC finding")
+				}
+				if f.Severity != tt.wantDMARC {
+					t.Fatalf("DMARC severity = %s", f.Severity)
+				}
 			}
 		})
+	}
+}
+
+func TestVersionTokenBoundaries(t *testing.T) {
+	tests := []struct {
+		record  string
+		version string
+		want    bool
+	}{
+		{record: "v=spf1 -all", version: "v=spf1", want: true},
+		{record: "V=SPF1 mx -all", version: "v=spf1", want: true},
+		{record: "v=spf1", version: "v=spf1", want: true},
+		{record: "v=spf10 -all", version: "v=spf1", want: false},
+		{record: "v=spf1foo -all", version: "v=spf1", want: false},
+		{record: "v=DMARC1; p=reject", version: "v=dmarc1", want: true},
+		{record: "v=DMARC1 ; p=reject", version: "v=dmarc1", want: true},
+		{record: "v=DMARC10; p=reject", version: "v=dmarc1", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.record, func(t *testing.T) {
+			if got := hasVersionToken(tt.record, tt.version); got != tt.want {
+				t.Fatalf("hasVersionToken(%q, %q) = %v, want %v", tt.record, tt.version, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLongCNAMEChainWithAddressIsNotDangling(t *testing.T) {
+	model, err := Parse([]byte(`{
+		"snapshot_at": "2026-06-15T12:00:00Z",
+		"organization": {"name": "Northwind Traders", "primary_domain": "northwind.example"},
+		"owned_domains": ["northwind.example"],
+		"dns": {
+			"northwind.example": {
+				"a": ["192.0.2.10"],
+				"txt": ["v=spf1 -all"],
+				"caa": [{"flags": 0, "tag": "issue", "value": "ca.example"}]
+			},
+			"_dmarc.northwind.example": {"txt": ["v=DMARC1; p=reject"]},
+			"alias0.northwind.example": {"cname": ["alias1.northwind.example"]},
+			"alias1.northwind.example": {"cname": ["alias2.northwind.example"]},
+			"alias2.northwind.example": {"cname": ["alias3.northwind.example"]},
+			"alias3.northwind.example": {"cname": ["alias4.northwind.example"]},
+			"alias4.northwind.example": {"cname": ["alias5.northwind.example"]},
+			"alias5.northwind.example": {"cname": ["alias6.northwind.example"]},
+			"alias6.northwind.example": {"cname": ["alias7.northwind.example"]},
+			"alias7.northwind.example": {"cname": ["alias8.northwind.example"]},
+			"alias8.northwind.example": {"cname": ["alias9.northwind.example"]},
+			"alias9.northwind.example": {"cname": ["origin.northwind.example"]},
+			"origin.northwind.example": {"a": ["192.0.2.20"]}
+		},
+		"inventory": {"hosts": [
+			{"name": "northwind.example"},
+			{"name": "alias0.northwind.example"},
+			{"name": "alias1.northwind.example"},
+			{"name": "alias2.northwind.example"},
+			{"name": "alias3.northwind.example"},
+			{"name": "alias4.northwind.example"},
+			{"name": "alias5.northwind.example"},
+			{"name": "alias6.northwind.example"},
+			{"name": "alias7.northwind.example"},
+			{"name": "alias8.northwind.example"},
+			{"name": "alias9.northwind.example"},
+			{"name": "origin.northwind.example"}
+		]},
+		"lookalike_candidates": []
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := findingIndex(Analyze(model))
+	if _, ok := got["dangling-cname/alias0.northwind.example"]; ok {
+		t.Fatal("complete CNAME chain longer than eight hops should not be reported as dangling")
+	}
+}
+
+func TestCNAMECycleIsDangling(t *testing.T) {
+	model, err := Parse([]byte(`{
+		"snapshot_at": "2026-06-15T12:00:00Z",
+		"organization": {"name": "Northwind Traders", "primary_domain": "northwind.example"},
+		"owned_domains": ["northwind.example"],
+		"dns": {
+			"northwind.example": {
+				"a": ["192.0.2.10"],
+				"txt": ["v=spf1 -all"],
+				"caa": [{"flags": 0, "tag": "issue", "value": "ca.example"}]
+			},
+			"_dmarc.northwind.example": {"txt": ["v=DMARC1; p=reject"]},
+			"loop-a.northwind.example": {"cname": ["loop-b.northwind.example"]},
+			"loop-b.northwind.example": {"cname": ["loop-a.northwind.example"]}
+		},
+		"inventory": {"hosts": [
+			{"name": "northwind.example"},
+			{"name": "loop-a.northwind.example"},
+			{"name": "loop-b.northwind.example"}
+		]},
+		"lookalike_candidates": []
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := findingIndex(Analyze(model))
+	if _, ok := got["dangling-cname/loop-a.northwind.example"]; !ok {
+		t.Fatal("CNAME cycle should be reported as a dangling candidate")
 	}
 }
 

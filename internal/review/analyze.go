@@ -244,7 +244,7 @@ func danglingCNAMEFindings(model *Model) []Finding {
 func targetHasAddress(model *Model, target string) bool {
 	seen := map[string]struct{}{}
 	current := target
-	for i := 0; i < 8; i++ {
+	for {
 		if _, loop := seen[current]; loop {
 			return false
 		}
@@ -262,7 +262,6 @@ func targetHasAddress(model *Model, target string) bool {
 		}
 		return false
 	}
-	return false
 }
 
 func isOwnedSubdomain(name string, owned map[string]struct{}) bool {
